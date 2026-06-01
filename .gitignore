@@ -1,0 +1,13 @@
+target/
+lib/
+!.mvn/wrapper/maven-wrapper.jar
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+data/
+*.sqlite
+*.db
+.env
+.DS_Store
