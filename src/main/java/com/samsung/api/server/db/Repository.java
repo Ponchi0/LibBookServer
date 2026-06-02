@@ -186,6 +186,11 @@ public final class Repository {
         return queryBooks(null, null);
     }
 
+    /** Список книг для каталога: без колонок {@code text} и {@code description}. */
+    public List<BookRow> listBooksSummary() throws SQLException {
+        return queryBooksSummary(null, null);
+    }
+
     /** Книга по id или {@code null}. */
     public BookRow getBookById(long id) throws SQLException {
         List<BookRow> rows = queryBooks("b.id = ?", new Object[]{id});
@@ -207,6 +212,11 @@ public final class Repository {
     /** Книги, загруженные указанным пользователем. */
     public List<BookRow> listBooksByUploader(long userId) throws SQLException {
         return queryBooks("b.uploaded_by_user_id = ?", new Object[]{userId});
+    }
+
+    /** Краткий список книг пользователя (без текста). */
+    public List<BookRow> listBooksByUploaderSummary(long userId) throws SQLException {
+        return queryBooksSummary("b.uploaded_by_user_id = ?", new Object[]{userId});
     }
 
     /** {@code true}, если книга принадлежит указанному загрузчику. */
@@ -409,6 +419,35 @@ public final class Repository {
         return out;
     }
 
+    /** SELECT книг для списков: без {@code text} и {@code description}. */
+    private List<BookRow> queryBooksSummary(String where, Object[] args) throws SQLException {
+        String sql = "SELECT b.id, b.name, b.avg_rating, b.icon_mime, b.icon_data, b.tags, b.uploaded_by_user_id, " +
+                "u.email AS uploader_email, r.ratings_count " +
+                "FROM books b " +
+                "JOIN users u ON u.id = b.uploaded_by_user_id " +
+                "LEFT JOIN (" +
+                "  SELECT book_id, COUNT(*) AS ratings_count " +
+                "  FROM book_ratings GROUP BY book_id" +
+                ") r ON r.book_id = b.id ";
+        if (where != null) {
+            sql += "WHERE " + where + " ";
+        }
+        sql += "ORDER BY b.id";
+        List<BookRow> out = new ArrayList<>();
+        try (Connection conn = database.connect();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            if (args != null) {
+                bindParams(ps, List.of(args));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(JsonMappers.mapBookSummary(rs));
+                }
+            }
+        }
+        return out;
+    }
+
     /** Внутренний SELECT книг с join загрузчика и счётчиком оценок. */
     private List<BookRow> queryBooks(String where, Object[] args) throws SQLException {
         String sql = "SELECT b.id, b.name, b.description, b.text, b.all_ratings, b.avg_rating, b.icon_mime, b.icon_data, b.tags, b.uploaded_by_user_id, " +
@@ -498,7 +537,7 @@ public final class Repository {
     public List<BookRow> listPopularBooksLast24h(int limit) throws SQLException {
         long since = System.currentTimeMillis() - 24L * 60L * 60L * 1000L;
         int lim = limit > 0 ? limit : 10;
-        String sql = "SELECT b.id, b.name, b.description, b.text, b.all_ratings, b.avg_rating, b.icon_mime, b.icon_data, b.tags, b.uploaded_by_user_id, " +
+        String sql = "SELECT b.id, b.name, b.avg_rating, b.icon_mime, b.icon_data, b.tags, b.uploaded_by_user_id, " +
                 "u.email AS uploader_email, r.ratings_count " +
                 "FROM books b " +
                 "JOIN users u ON u.id = b.uploaded_by_user_id " +
@@ -517,7 +556,7 @@ public final class Repository {
             ps.setInt(2, lim);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    out.add(JsonMappers.mapBook(rs));
+                    out.add(JsonMappers.mapBookSummary(rs));
                 }
             }
         }
@@ -542,7 +581,7 @@ public final class Repository {
 
     /** Закладки пользователя с названием, текстом и иконкой книги. */
     public List<UserBookmarkRow> listUserBookmarksWithBooks(long userId) throws SQLException {
-        String sql = "SELECT ub.book_id, ub.last_opened_at, b.name, b.text, b.icon_mime, b.icon_data " +
+        String sql = "SELECT ub.book_id, ub.last_opened_at, b.name, b.icon_mime, b.icon_data " +
                 "FROM user_bookmarks ub " +
                 "INNER JOIN books b ON b.id = ub.book_id " +
                 "WHERE ub.user_id = ? " +
@@ -653,10 +692,6 @@ public final class Repository {
         if (rs.wasNull()) {
             name = null;
         }
-        String text = rs.getString("text");
-        if (rs.wasNull()) {
-            text = null;
-        }
         String iconMime = rs.getString("icon_mime");
         if (rs.wasNull()) {
             iconMime = null;
@@ -665,7 +700,7 @@ public final class Repository {
                 rs.getLong("book_id"),
                 lastOpened,
                 name,
-                text,
+                null,
                 iconMime,
                 iconData
         );

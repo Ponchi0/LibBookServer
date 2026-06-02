@@ -27,7 +27,7 @@ public final class JsonMappers {
         return o;
     }
 
-    /** Краткий JSON книги: id, name, icon (без текста и рейтингов). */
+    /** Краткий JSON книги: id, название, обложка (для каталога и списков). */
     public static JSONObject rowBookSummaryToJson(BookRow row) throws Exception {
         if (row == null) {
             return null;
@@ -166,6 +166,44 @@ public final class JsonMappers {
         );
     }
 
+    /** Читает краткую строку книги без {@code text} и {@code description}. */
+    public static BookRow mapBookSummary(ResultSet rs) throws SQLException {
+        byte[] iconData = rs.getBytes("icon_data");
+        if (rs.wasNull()) {
+            iconData = null;
+        }
+        float avgRating = 0f;
+        try {
+            avgRating = rs.getFloat("avg_rating");
+            if (rs.wasNull()) {
+                avgRating = 0f;
+            }
+        } catch (SQLException ignored) {
+        }
+        int count = 0;
+        try {
+            count = rs.getInt("ratings_count");
+            if (rs.wasNull()) {
+                count = 0;
+            }
+        } catch (SQLException ignored) {
+        }
+        return new BookRow(
+                rs.getLong("id"),
+                rs.getString("name"),
+                null,
+                null,
+                List.of(),
+                avgRating,
+                count,
+                getStringOrNull(rs, "icon_mime"),
+                iconData,
+                getStringOrNull(rs, "tags"),
+                rs.getLong("uploaded_by_user_id"),
+                getStringOrNull(rs, "uploader_email")
+        );
+    }
+
     /** Читает строку книги из {@link ResultSet} (с join загрузчика). */
     public static BookRow mapBook(ResultSet rs) throws SQLException {
         byte[] iconData = rs.getBytes("icon_data");
@@ -276,7 +314,6 @@ public final class JsonMappers {
         o.put("bookId", row.bookId);
         o.put("lastOpenedAt", row.lastOpenedAt != null ? row.lastOpenedAt : JSONObject.NULL);
         o.put("name", row.name != null ? row.name : JSONObject.NULL);
-        o.put("text", row.text != null ? row.text : JSONObject.NULL);
         o.put("iconMime", row.iconMime);
         o.put("iconBase64", IconParser.toDataUrl(row.iconMime, row.iconData));
         return o;

@@ -624,10 +624,10 @@ public final class ApiRouter {
         return HttpResponses.json(201, JsonMappers.rowBookToJson(row).toString());
     }
 
-    /** GET /books — список всех книг. */
+    /** GET /books — список книг (id, название, обложка; без текста). */
     private NanoHTTPD.Response getBooks() throws Exception {
-        List<BookRow> rows = repo.listBooks();
-        return HttpResponses.jsonOk(JsonMappers.booksToJsonArray(rows).toString());
+        List<BookRow> rows = repo.listBooksSummary();
+        return HttpResponses.jsonOk(JsonMappers.booksSummaryToJsonArray(rows).toString());
     }
 
     /** GET /books/popular?limit= — топ книг по оценкам за последние 24 часа. */
@@ -646,7 +646,7 @@ public final class ApiRouter {
             limit = 50;
         }
         List<BookRow> rows = repo.listPopularBooksLast24h(limit);
-        return HttpResponses.jsonOk(JsonMappers.booksToJsonArray(rows).toString());
+        return HttpResponses.jsonOk(JsonMappers.booksSummaryToJsonArray(rows).toString());
     }
 
     /** POST /books/delete-all — удаление всех книг и их оценок. */
@@ -775,7 +775,7 @@ public final class ApiRouter {
         if (!repo.userExists(userId)) {
             return HttpResponses.jsonError(404, "error", "user not found");
         }
-        List<BookRow> rows = repo.listBooksByUploader(userId);
+        List<BookRow> rows = repo.listBooksByUploaderSummary(userId);
         return HttpResponses.jsonOk(JsonMappers.booksSummaryToJsonArray(rows).toString());
     }
 
